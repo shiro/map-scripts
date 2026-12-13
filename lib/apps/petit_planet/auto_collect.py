@@ -1,4 +1,4 @@
-"""Auto collect: while on, press f shortly after the "Pick Up" bubble appears."""
+"""Auto collect: while on, press f shortly after a "Pick Up" or "Harvest" bubble appears."""
 
 import contextlib
 import random
@@ -8,40 +8,47 @@ import time
 from .vision import MATCH_SCALE, Template
 from .x11 import GameWindow
 
-PICKUP = Template("pick_up.png", gray=True)
+# bubble actions to press f on; all gray, so one prepared capture serves every template
+TEMPLATES = (Template("pick_up.png", gray=True), Template("harvest.png", gray=True))
 SEARCH_REGION = (0.5, 0.35, 1.0, 0.85)  # x0, y0, x1, y1 window fractions
 ROI_MARGIN = (0.25, 1.0)  # x, y in template sizes
 PRESS_DELAY = (0.0, 0.1)
 POLL = 0.05
-SEARCH_POLL = 0.2  # before the first hit, which scans all UI scales (~50ms)
+SEARCH_POLL = 0.2  # before the first hit, which scans all UI scales of every template (~100ms)
 COOLDOWN = 0.5
 
 
 class PickupDetector(object):
-    """The first hit searches SEARCH_REGION at all UI scales and pins the scale
-    and position; later checks capture and match only a small box around it."""
+    """The first hit of any template searches SEARCH_REGION at all UI scales and
+    pins the scale and position (every action shares the same bubble); later
+    checks capture and match only a small box around it."""
 
     def __init__(self, window):
         self.window = window
-        self.scaled = None  # [(scale, template)] of the first hit
+        self.scaled = None  # [(template, [(scale, scaled template)])] at the pinned scale
         self.roi = None  # (x, y, w, h) window px
 
     def visible(self):
         w = self.window
         if self.roi is not None:
             img = w.grab(*self.roi)
-            return img is not None and PICKUP.find(PICKUP.prepare(img, w.height), self.scaled) is not None
+            if img is None:
+                return False
+            img = TEMPLATES[0].prepare(img, w.height)
+            return any(t.find(img, scaled) is not None for t, scaled in self.scaled)
 
         img, (ox, oy) = w.grab_region(SEARCH_REGION)
         if img is None:
             return False
-        match = PICKUP.find(PICKUP.prepare(img, w.height))
+        img = TEMPLATES[0].prepare(img, w.height)
+        match = next(filter(None, (t.find(img) for t in TEMPLATES)), None)
         if match is None:
             return False
         k = w.height / (MATCH_SCALE * 2160)  # match px -> window px
-        th, tw = (d * k for d in match.template.shape[:2])
+        self.scaled = [(t, [s for s in t.scaled if s[0] == match.scale]) for t in TEMPLATES]
+        # box fits the largest template, so any action matches inside it
+        th, tw = (max(s[0][1].shape[i] for _, s in self.scaled) * k for i in (0, 1))
         mx, my = (ROI_MARGIN[0] * tw, ROI_MARGIN[1] * th)
-        self.scaled = [(match.scale, match.template)]
         self.roi = (ox + match.x * k - mx, oy + match.y * k - my, tw + 2 * mx, th + 2 * my)
         return True
 

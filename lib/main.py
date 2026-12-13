@@ -316,7 +316,7 @@ class main(object):
         from .apps.gw2.main import app as gw2
         from .apps.final_fantasy_xiv import app as final_fantasy_xiv
         from .apps.keepassxc import app as keepassxc
-        from .apps.petit_planet import app as petit_planet
+        from .apps.petit_planet.main import app as petit_planet
 
         apps = [alacritty, kitty, browser, discord, gw2, keepassxc, final_fantasy_xiv, petit_planet]
 

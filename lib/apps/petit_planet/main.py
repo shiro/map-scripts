@@ -6,21 +6,30 @@ import map2
 from .auto_collect import AutoCollect
 from .tools import select_tool
 
-# mouse keypad key -> (tool, uses with shift, uses with ctrl)
+# mouse keypad key -> (tool, number of uses after equipping)
 TOOL_BINDINGS = {
-    "keypad_1": ("hand", 0, 0),
-    "keypad_2": ("mattock", 3, 5),
-    "keypad_3": ("fishing_rod", 0, 0),
-    "keypad_4": ("net", 0, 0),
-    "keypad_5": ("shovel", 0, 0),
-    "keypad_6": ("shellfish_tongs", 0, 0),
-    "keypad_7": ("watering_bucket", 0, 0),
+    "keypad_2": ("mattock", 0),
+    "keypad_3": ("fishing_rod", 0),
+    "keypad_4": ("net", 0),
+    "keypad_5": ("shovel", 0),
+    "keypad_6": ("shellfish_tongs", 0),
+    "keypad_7": ("mattock", 3),
+    "keypad_8": ("mattock", 5),
 }
-AUTO_COLLECT_KEY = "keypad_6"  # with shift
+
+# keys that would make the game see e.g. shift+tab while opening the tool wheel
+MODIFIERS_UP = "{leftshift up}{rightshift up}{leftctrl up}{rightctrl up}"
 
 
 def notify(msg):
     subprocess.Popen(["notify-send", "-t", "2000", "Petit Planet", msg])
+
+
+def map_press(mapper, key, fn):
+    """Call fn once per press of key, swallowing repeat and release events."""
+    mapper.map(key + " down", lambda *args: fn())
+    mapper.nop(key + " repeat")
+    mapper.nop(key + " up")
 
 
 class app(object):
@@ -30,55 +39,40 @@ class app(object):
         return window_info.get("title") == "PetitPlanet"
 
     def __init__(self, **kwargs):
-        kbd = map2.Mapper()
-        mouse = map2.Mapper()
+        self.kbd = map2.Mapper()
+        self.mouse = map2.Mapper()
+        self.auto_collect = AutoCollect(lambda: self.kbd.send("{f}"), notify)
 
-        # the mouse chain can't see keyboard modifiers, so track them here
-        held = set()
+        for key, (tool, uses) in TOOL_BINDINGS.items():
+            map_press(self.mouse, key, self._tool_action(tool, uses))
 
-        def track_modifiers(key, state):
-            for mod in ("shift", "ctrl"):
-                if key.endswith(mod):
-                    held.add(mod) if state != "up" else held.discard(mod)
-            return True
+        # stash tool
+        map_press(self.mouse, "keypad_1", lambda: self.kbd.send("{r}"))
+        # mouse wheel click toggles auto collect
+        map_press(self.mouse, "btn_middle", self.auto_collect.toggle)
 
-        kbd.map_fallback(track_modifiers)
-
-        def click(value):
-            # release modifiers so the game never gets shift+tab etc.
-            kbd.send("{leftshift up}{rightshift up}{leftctrl up}{rightctrl up}")
-            mouse.send(value)
-
-        def move(x, y):
-            mouse.send("{relative X " + str(x) + "}")
-            mouse.send("{relative Y " + str(y) + "}")
-
-        self.auto_collect = AutoCollect(lambda: kbd.send("{f}"), notify)
-
-        def use_tool(tool, uses):
-            if not uses:
-                return select_tool(tool, uses, click, move)
-            # no auto collect presses while repeating uses
-            with self.auto_collect.paused():
-                select_tool(tool, uses, click, move)
-
-        def on_key(key, tool, shift_uses, ctrl_uses):
-            def fn(*args):
-                if key == AUTO_COLLECT_KEY and "shift" in held:
-                    return self.auto_collect.toggle()
-                uses = shift_uses if "shift" in held else ctrl_uses if "ctrl" in held else 0
-                threading.Thread(target=use_tool, args=(tool, uses)).start()
-
-            return fn
-
-        for key, binding in TOOL_BINDINGS.items():
-            mouse.map(key + " down", on_key(key, *binding))
-            mouse.nop(key + " repeat")
-            mouse.nop(key + " up")
-
-        kwargs["kbd_chain"][-1].insert_after(kbd)
-        kwargs["mouse_chain"][-1].insert_after(mouse)
+        kwargs["kbd_chain"][-1].insert_after(self.kbd)
+        kwargs["mouse_chain"][-1].insert_after(self.mouse)
 
     def cleanup(self):
         # also called when the game loses focus
         self.auto_collect.stop()
+
+    def _click(self, value):
+        self.kbd.send(MODIFIERS_UP)
+        self.mouse.send(value)
+
+    def _move(self, x, y):
+        self.mouse.send("{relative X " + str(x) + "}")
+        self.mouse.send("{relative Y " + str(y) + "}")
+
+    def _use_tool(self, tool, uses):
+        if not uses:
+            return select_tool(tool, uses, self._click, self._move)
+        # keep auto collect from pressing f in between repeated uses
+        with self.auto_collect.paused():
+            select_tool(tool, uses, self._click, self._move)
+
+    def _tool_action(self, tool, uses):
+        # run off the input thread, tool selection sleeps
+        return lambda: threading.Thread(target=self._use_tool, args=(tool, uses)).start()

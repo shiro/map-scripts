@@ -4,6 +4,7 @@ import threading
 import map2
 
 from .auto_collect import AutoCollect
+from .input import click
 from .tools import select_tool
 
 # mouse keypad key -> (tool, number of uses after equipping)
@@ -41,13 +42,17 @@ class app(object):
     def __init__(self, **kwargs):
         self.kbd = map2.Mapper()
         self.mouse = map2.Mapper()
-        self.auto_collect = AutoCollect(lambda: self.kbd.send("{f}"), notify)
+        self.auto_collect = AutoCollect(lambda: click(self.kbd, "f"), notify)
 
         for key, (tool, uses) in TOOL_BINDINGS.items():
             map_press(self.mouse, key, self._tool_action(tool, uses))
 
         # stash tool
-        map_press(self.mouse, "keypad_1", lambda: self.kbd.send("{r}"))
+        map_press(
+            self.mouse,
+            "keypad_1",
+            lambda: threading.Thread(target=click, args=(self.kbd, "r")).start(),
+        )
         # mouse wheel click toggles auto collect
         map_press(self.mouse, "btn_middle", self.auto_collect.toggle)
 
@@ -60,7 +65,7 @@ class app(object):
 
     def _click(self, value):
         self.kbd.send(MODIFIERS_UP)
-        self.mouse.send(value)
+        click(self.mouse, value)
 
     def _move(self, x, y):
         self.mouse.send("{relative X " + str(x) + "}")

@@ -12,7 +12,7 @@ from .x11 import GameWindow
 TEMPLATES = (Template("pick_up.png", gray=True), Template("harvest.png", gray=True))
 SEARCH_REGION = (0.5, 0.35, 1.0, 0.85)  # x0, y0, x1, y1 window fractions
 ROI_MARGIN = (0.25, 1.0)  # x, y in template sizes
-PRESS_DELAY = (0.0, 0.1)
+PRESS_DELAY = (0.0, 0.09)
 POLL = 0.05
 SEARCH_POLL = 0.2  # before the first hit, which scans all UI scales of every template (~100ms)
 COOLDOWN = 0.5

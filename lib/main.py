@@ -4,6 +4,7 @@ from .util import *
 import string
 import time
 import subprocess
+import threading
 
 map2.default(layout="us")
 
@@ -317,8 +318,9 @@ class main(object):
         from .apps.final_fantasy_xiv import app as final_fantasy_xiv
         from .apps.keepassxc import app as keepassxc
         from .apps.petit_planet.main import app as petit_planet
+        from .apps.mario_kart_world import app as mario_kart_world
 
-        apps = [alacritty, kitty, browser, discord, gw2, keepassxc, final_fantasy_xiv, petit_planet]
+        apps = [alacritty, kitty, browser, discord, gw2, keepassxc, final_fantasy_xiv, petit_planet, mario_kart_world]
 
         def reset_snapshots():
             mapper_kbd.snapshot(snapshot_kbd)
@@ -329,7 +331,20 @@ class main(object):
             mod_tab.snapshot(snapshot_mod_tab)
             mod_capslock.snapshot(snapshot_mod_capslock)
 
+        # focus/blur callbacks run on separate threads (and a single focus can
+        # fire twice); unserialized, two app instances got created and only the
+        # last was tracked, leaking the other one's devices/grabs forever
+        window_lock = threading.RLock()
+
         def on_window_focus(window_info):
+            with window_lock:
+                _on_window_focus(window_info)
+
+        def on_window_blur(window_info):
+            with window_lock:
+                _on_window_blur(window_info)
+
+        def _on_window_focus(window_info):
             window_class = window_info.get("class", "")
             for app in apps:
                 try:
@@ -367,7 +382,7 @@ class main(object):
                 except Exception as e:
                     print(f"Error in active window rules file '{app.name}': {e}")
 
-        def on_window_blur(window_info):
+        def _on_window_blur(window_info):
             if self.prev_active_app == None:
                 return
 

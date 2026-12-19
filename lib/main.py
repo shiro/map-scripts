@@ -319,8 +319,9 @@ class main(object):
         from .apps.keepassxc import app as keepassxc
         from .apps.petit_planet.main import app as petit_planet
         from .apps.mario_kart_world import app as mario_kart_world
+        from .apps.silver_palace import app as silver_palace
 
-        apps = [alacritty, kitty, browser, discord, gw2, keepassxc, final_fantasy_xiv, petit_planet, mario_kart_world]
+        apps = [alacritty, kitty, browser, discord, gw2, keepassxc, final_fantasy_xiv, petit_planet, mario_kart_world, silver_palace]
 
         def reset_snapshots():
             mapper_kbd.snapshot(snapshot_kbd)

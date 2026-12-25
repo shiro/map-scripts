@@ -126,7 +126,7 @@ class App:
     `lib.kit.io.Input` for synthetic input, window the focused window dict.
     """
 
-    def __init__(self, pipeline, spec, window, controller_units):
+    def __init__(self, pipeline, spec, window, controller_units, device_units=()):
         self.name = spec.name
         self.spec = spec
         self.window = window
@@ -135,6 +135,8 @@ class App:
         self.output_mouse = pipeline.mouse_out
         self._pipeline = pipeline
         self._units = controller_units
+        self._device_units = device_units
+        self._devices = []
         self._group = tasks.Group()
         self._defers = []
         self._held = []
@@ -180,6 +182,27 @@ class App:
         if key in self._held:
             self._held.remove(key)
         self.kbd.release(key)
+
+    # devices -----------------------------------------------------------------------------------
+    def device(self, unit):
+        """Overrides on one device's own mapper (a devices/ file), on top of its setup():
+
+            from devices.keyboards import kinesis_advantage360 as kinesis
+            app.device(kinesis).map("*backspace", write_into(app.output_keyboard, "space"))
+
+        `unit` is the device module or its name ("keyboards/kinesis_advantage360"). Calls are
+        map2 Mapper calls (map, map_key, nop, ...); they apply now if the device is connected,
+        else when it connects while the app is focused. Undone on blur.
+        """
+        name = unit if isinstance(unit, str) else unit.__name__.removeprefix("devices.").replace(".", "/")
+        found = next((u for u in self._device_units if u.name == name), None)
+        if found is None:
+            raise ValueError(f"no device unit {name!r}")
+        if getattr(found.module, "setup", None) is None:
+            raise ValueError(f"device unit {name!r} has no setup(), so no mapper to override")
+        overrides = DeviceOverrides(found)
+        self._devices.append(overrides)
+        return overrides
 
     # resources ---------------------------------------------------------------------------------
     def controllers(self, writer=True, **writer_opts):
@@ -227,6 +250,12 @@ class App:
 
     def _close(self):
         self._group.cancel()
+        for overrides in self._devices:
+            try:
+                overrides._close()
+            except Exception:
+                log.exception("%s: restoring %s failed", self.name, overrides.unit.name)
+        self._devices = []
         for key in reversed(self._held):
             try:
                 self.kbd.release(key)
@@ -247,13 +276,45 @@ class App:
         self._defers = []
 
 
+class DeviceOverrides:
+    """Mapper calls for one device unit: applied to its mapper (now or once it's built) and
+    undone by restoring the snapshot taken after the device file's setup()."""
+
+    def __init__(self, unit):
+        self.unit = unit
+        self._calls = []
+        unit.on_build.append(self._replay)
+
+    def __getattr__(self, method):
+        if method.startswith("_"):
+            raise AttributeError(method)
+
+        def call(*args, **kwargs):
+            self._calls.append((method, args, kwargs))
+            if self.unit.mapper is not None:
+                return getattr(self.unit.mapper, method)(*args, **kwargs)
+
+        return call
+
+    def _replay(self, mapper):
+        for method, args, kwargs in self._calls:
+            getattr(mapper, method)(*args, **kwargs)
+
+    def _close(self):
+        if self._replay in self.unit.on_build:
+            self.unit.on_build.remove(self._replay)
+        if self.unit.mapper is not None and self.unit.base is not None:
+            self.unit.mapper.snapshot(self.unit.base)
+
+
 class Manager:
     """Activates the first matching app on focus, deactivates on blur/other window."""
 
-    def __init__(self, pipeline, specs, controller_units):
+    def __init__(self, pipeline, specs, controller_units, device_units=()):
         self.pipeline = pipeline
         self.specs = specs
         self.units = controller_units
+        self.device_units = device_units
         self.current = None
         self._lock = threading.RLock()
         self._closed = False
@@ -278,7 +339,7 @@ class Manager:
             self.deactivate()
 
     def activate(self, spec, window):
-        app = App(self.pipeline, spec, window, self.units)
+        app = App(self.pipeline, spec, window, self.units, self.device_units)
         self.current = app
         log.debug("app %s (%s - %s)", spec.name, window.get("class"), (window.get("title") or "").strip())
         try:

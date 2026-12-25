@@ -503,3 +503,49 @@ def test_write_into_as_map_click_taps(logitech):
     rig, kbd, _ = logitech
     rig.app("direct", lambda app: app.space.map_click(write_into(app.output_keyboard, "f5")))
     assert rig.run(kbd, ["space"]) == "+f5 -f5"
+
+
+# app.device (overrides on a device unit's mapper) ----------------------------------------------------
+QUEF = ("Keebio Quefrency Rev. 2", dict(path="/dev/input/event210", kind="keyboard"))  # f13 -> capslock
+
+
+def device_override(app):
+    app.device("keyboards/quefrency").map("*f13", write_into(app.output_keyboard, "space"))
+
+
+def test_device_override_applies_while_focused_and_is_undone_on_blur(logitech):
+    rig, kbd, _ = logitech
+    rig.app("dev", device_override)
+    assert rig.run(kbd, ["+f13"]) == "+space"  # plain space, not the caps layer
+    assert rig.run(kbd, ["-f13"]) == "-space"
+    assert rig.run(kbd, ["+space", 100, "h", "-space"]) == "+left -left"  # space keeps its layer
+    rig.blur()
+    assert rig.run(kbd, ["f13"]) == "+left_ctrl -left_ctrl +esc -esc"  # back to capslock (caps tap)
+
+
+def test_device_override_accepts_the_module(logitech):
+    from devices.keyboards import quefrency
+
+    rig, kbd, _ = logitech
+    rig.app("dev", lambda app: app.device(quefrency).map_key("a", "b"))
+    assert rig.run(kbd, ["a"]) == "+b -b"
+
+
+def test_device_override_waits_for_the_device_to_connect():
+    from conftest import make_rig
+
+    rig, _ = make_rig()
+    rig.app("dev", device_override)
+    kbd = t.add_device(*QUEF[:1], **QUEF[1])
+    t.settle()
+    assert rig.run(kbd, ["f13"]) == "+space -space"
+    rig.blur()
+    assert rig.run(kbd, ["f13"]) == "+left_ctrl -left_ctrl +esc -esc"
+
+
+def test_device_override_for_an_unknown_unit_fails_setup(logitech, caplog):
+    rig, _, _ = logitech
+    rig.app("dev", lambda app: app.device("keyboards/nope"), focus=False)
+    rig.focus("dev")
+    assert rig.apps.current is None
+    assert "no device unit 'keyboards/nope'" in caplog.text

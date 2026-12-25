@@ -57,6 +57,8 @@ class Unit:
         self.target = target
         self.name = f"{kind}/{module.__name__.rsplit('.', 1)[-1]}"
         self.mapper = None
+        self.base = None  # snapshot of the mapper right after setup(); apps restore it on blur
+        self.on_build = []  # fn(mapper), called once the mapper is built (apps waiting for it)
         self.linked = False
         self.reader = map2.Reader(filter=module.FILTER, name=self.name, grab=getattr(module, "GRAB", True))
         self.reader.on_connect(self._on_connect)
@@ -74,6 +76,12 @@ class Unit:
             # never leave a grabbed device unlinked: fall back to the raw keys
             log.exception("setup() of %s failed, using the device unmapped", self.name)
             self.mapper.clear_mappings()
+        self.base = self.mapper.snapshot()
+        for fn in list(self.on_build):
+            try:
+                fn(self.mapper)
+            except Exception:
+                log.exception("%s: applying app overrides failed", self.name)
         map2.link([self.reader, self.mapper, self.target])
 
     def _on_connect(self, device):

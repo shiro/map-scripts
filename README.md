@@ -76,6 +76,9 @@ def setup(app):
   `lib.keys`) is a mapping target that skips the rest of the pipeline (no layers, chords, ...):
   `app.router.map("f20", write_into(app.output_keyboard, "space"))` is a space that's never the space
   layer. A key name follows the source key's down/repeat/up; a `{...}` sequence is sent on press.
+- `app.device(kinesis)` (a `devices/` module or `"keyboards/kinesis_advantage360"`): Mapper calls
+  on that device's own mapper, on top of its `setup()`; applied when it connects if it isn't yet,
+  undone on blur. E.g. `app.device(kinesis).map("*backspace", write_into(app.output_keyboard, "space"))`.
 - `app.task(fn)`, `app.every(ms, fn)`, `app.after(ms, fn)`, `app.defer(fn)`, `app.press("&x")`,
   `app.worker(argv)`: stopped/released/closed on blur and at shutdown.
 - `app.controllers(**writer_opts)`: take the gamepads while focused. Each controller gets a

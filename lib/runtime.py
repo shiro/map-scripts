@@ -146,7 +146,7 @@ def start(layout="us", on_start=(), apps=True):
     window = None
     if apps is not False:
         specs = app_mod.discover() if apps is True else list(apps)
-        manager = app_mod.Manager(p, specs, controller_units)
+        manager = app_mod.Manager(p, specs, controller_units, units)
         try:
             window = map2.Window()
             window.on("focus", manager.on_focus)

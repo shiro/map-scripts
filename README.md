@@ -116,7 +116,7 @@ lazily.
 ```sh
 ./run.sh [host]                                    # stop the service, run <host>.py (pc), restart it after
 ./test.sh [host]                                   # the same, but only for 10 s (RUN_SECONDS=...)
-nix-shell --run "python -m pytest tests -q"        # map2.testing only, safe to run anywhere
+cached-nix-shell --run "python -m pytest tests -q" # map2.testing only, safe to run anywhere (or nix-shell)
 ```
 
 `shell.nix` builds map2 3.x from the committed `master` of `~/project/map2` (rebuilt when it gets

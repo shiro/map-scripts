@@ -18,8 +18,13 @@ if [ ! -f "$DIR/$HOST.py" ]; then
     exit 1
 fi
 
+# cached-nix-shell skips evaluation when nothing changed (it tracks the map2 ref, so a new map2
+# commit still rebuilds); plain nix-shell otherwise
+NIX_SHELL=nix-shell
+command -v cached-nix-shell >/dev/null && NIX_SHELL=cached-nix-shell
+
 # build (or rebuild after a new map2 commit) before the service goes down
-nix-shell "$DIR/shell.nix" --run true || exit 1
+"$NIX_SHELL" "$DIR/shell.nix" --run true || exit 1
 
 restart() {
     trap - EXIT INT TERM
@@ -37,7 +42,7 @@ if [ -n "${RUN_SECONDS:-}" ]; then
     # SIGINT like Ctrl+C (map2 cleans up); killed if still running 5 s later
     CMD="timeout -s INT -k 5 $(printf %q "$RUN_SECONDS") $CMD"
 fi
-nix-shell "$DIR/shell.nix" --run "exec $CMD"
+"$NIX_SHELL" "$DIR/shell.nix" --run "exec $CMD"
 STATUS=$?
 [ "$STATUS" -eq 124 ] && STATUS=0  # stopped by the time limit, as intended
 exit "$STATUS"

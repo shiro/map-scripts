@@ -5,6 +5,7 @@
 #   nix-shell --run "python -m pytest tests"  # the test suite
 #   nix-shell --arg map2Ref '"some-branch"'   # build another branch
 #   MAP2_REPO=/path/to/map2 nix-shell         # map2 checkout elsewhere (default ~/project/map2)
+#   cached-nix-shell ...                      # same, near-instant when nothing changed (run.sh uses it)
 {
   pkgs ? import <nixpkgs> { },
   map2Repo ?

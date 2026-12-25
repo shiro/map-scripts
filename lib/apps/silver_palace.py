@@ -24,6 +24,7 @@ class app(object):
         self.mapper_mouse.map_key("keypad_4", "esc")
         self.mapper_mouse.map_key("keypad_2", "v")
         self.mapper_mouse.map_key("keypad_3", "tab")
+        self.mapper_mouse.map_key("keypad_5", "space")
         self.chain_mouse[-1].insert_after(self.mapper_mouse)
 
     def cleanup(self):

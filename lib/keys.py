@@ -8,6 +8,9 @@ literal characters there. These helpers turn the compact key syntax into sequenc
     token("f1")     -> "{f1}",  token("a") -> "a",  token("{") -> "\\{"
 """
 
+import re
+import time
+
 MOD_PREFIXES = {"^": "ctrl", "!": "alt", "+": "shift", "#": "meta"}
 HYPER_MODS = ("alt", "meta", "shift")
 
@@ -116,6 +119,47 @@ def write_into(writer, target):
 
     cb.__name__ = f"write_into({target!r})"
     return cb
+
+
+def paced(seq, ms=1):
+    """Callback sending `seq` on press straight to the keyboard output, one key event per frame,
+    `ms` apart (repeat/release do nothing). For chords that move focus (Hyprland binds):
+
+        m.map("a", paced(hyper("a")))
+
+    map2 writes a mapping's presses and releases as two frames microseconds apart; when the
+    chord moves focus, the new window can miss the releases (a game entering with alt held
+    stays in alt/cursor mode). Spacing the events, as map2 v2 did, lets the focus change land.
+    """
+
+    def cb(_key, state):
+        if state == "down":
+            send_paced(seq, ms)
+
+    return cb
+
+
+def send_paced(seq, ms=1):
+    """Write `seq` to the keyboard output one key event per frame, `ms` apart (see `paced`)."""
+    from .kit import io
+
+    writer = io.get().kbd
+    for i, event in enumerate(_key_events(seq)):
+        if i:
+            time.sleep(ms / 1000)
+        writer.send(event)
+
+
+def _key_events(seq):
+    """ "{alt down}a{alt up}" -> ["{alt down}", "{a down}", "{a up}", "{alt up}"]"""
+    events = []
+    for tok in re.findall(r"\{[^}]*\}|\\.|.", seq):
+        if tok.startswith("{") and " " in tok:
+            events.append(tok)
+        else:
+            name = tok[1:-1] if tok.startswith("{") else tok
+            events += ["{%s down}" % name, "{%s up}" % name]
+    return events
 
 
 def run(*cmd):

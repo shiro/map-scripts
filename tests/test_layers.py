@@ -226,3 +226,18 @@ def test_capslock_key_from_dedicated_device_toggles_real_capslock(quef):
     t.push(rig.pipeline.router, "%capslock")
     t.settle()
     assert rig.run(dev, []) == "+capslock -capslock"
+
+
+@pytest.mark.parametrize("layer", ["space", "tab"])
+def test_hyper_chords_that_move_focus_are_paced_one_event_per_frame(quef, layer):
+    # the focused window must get the releases (see lib.keys.paced)
+    rig, dev = quef
+    for item in [f"+{layer}", 100, "c", f"-{layer}"]:
+        if isinstance(item, int):
+            t.advance(item)
+        else:
+            dev.write(item)
+            t.settle()
+    t.run_timers()
+    frames = [f.strip() for f in str(t.drain(rig.kbd, frames=True)).split("|") if f.strip()]
+    assert frames == ["+left_alt", "+left_meta", "+left_shift", "+c", "-c", "-left_shift", "-left_meta", "-left_alt"]

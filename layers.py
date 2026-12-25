@@ -17,7 +17,7 @@ import time
 
 import map2
 
-from lib.keys import edge, hyper
+from lib.keys import edge, hyper, paced, send_paced
 
 HYPR_PREVIOUS_WORKSPACE = 'hl.dispatch(hl.dsp.focus({ workspace = "previous" }))'
 
@@ -45,12 +45,10 @@ def _hyper(m):
     m.map_click("{tab}")
 
     def fallback(key, state):
-        if key.startswith("%"):
-            if key in _LAYER_KEYS and state == "down":
-                return hyper(_LAYER_KEYS[key])
-            return key not in _LAYER_KEYS
-        if state == "down":
-            return hyper(key)
+        if key.startswith("%") and key not in _LAYER_KEYS:
+            return True
+        if state == "down":  # Hyprland binds can move focus: paced (see lib.keys.paced)
+            send_paced(hyper(_LAYER_KEYS.get(key, key)))
         return None
 
     m.map_fallback(fallback)
@@ -59,7 +57,7 @@ def _hyper(m):
 def _space(m):
     m.map_click("{space}")
     for key in "asdqwerzxc":
-        m.map(key, hyper(key))
+        m.map(key, paced(hyper(key)))  # moves focus: paced (see lib.keys.paced)
     # arrows etc. keep extra modifiers: space+shift+h selects left
     m.map_key("*h", "left")
     m.map_key("*j", "down")

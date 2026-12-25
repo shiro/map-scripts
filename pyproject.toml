@@ -1,2 +1,5 @@
 [tool.pyright]
 reportRedeclaration = "none"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

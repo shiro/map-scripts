@@ -173,7 +173,7 @@ def test_chord_d_f_goes_to_previous_workspace(quef, monkeypatch):
     monkeypatch.setattr(subprocess, "Popen", lambda argv, **kw: calls.append(argv))
     rig, dev = quef
     assert rig.run(dev, ["+d", 10, "+f", 10, "-d -f"]) == ""
-    assert calls == [["hyprctl", "dispatch", layers.HYPR_PREVIOUS_WORKSPACE]]
+    assert calls == [["hyprctl", "dispatch", 'hl.dsp.focus({ workspace = "previous" })']]
 
 
 @pytest.mark.parametrize(

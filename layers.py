@@ -12,14 +12,11 @@ Layers, in pipeline order (lib/runtime.py):
 """
 
 import string
-import subprocess
 import time
 
 import map2
 
-from lib.keys import edge, hyper, paced, send_paced
-
-HYPR_PREVIOUS_WORKSPACE = 'hl.dispatch(hl.dsp.focus({ workspace = "previous" }))'
+from lib.keys import edge, hyper, paced, run, send_paced
 
 # tab+space = hyper+space; other virtual keys (%caps, %mouse1, ...) pass through the hyper layer
 _LAYER_KEYS = {"%space": "space"}
@@ -86,10 +83,8 @@ def _chords(m):
     for num in range(1, 10):
         m.map(["%caps", str(num)], "{f%d}" % num)
 
-    def previous_workspace():
-        subprocess.Popen(["hyprctl", "dispatch", HYPR_PREVIOUS_WORKSPACE], stdout=subprocess.DEVNULL)
-
-    m.map(["d", "f"], previous_workspace)
+    # hyprctl dispatch takes the dispatcher itself (it wraps it in hl.dispatch)
+    m.map(["d", "f"], run("hyprctl", "dispatch", 'hl.dsp.focus({ workspace = "previous" })'))
     m.map(["f", "j"], "=")
     m.map(["f", "h"], "-")
 

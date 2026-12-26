@@ -6,7 +6,7 @@ Layers, in pipeline order (lib/runtime.py):
     chord   symbols/digits by chording, capslock+letter -> capital (not while a layer key is held)
     hyper   tab held: key -> alt+meta+shift+key (Hyprland binds); tap types tab
     space   space held: workspaces (asdqwerzxc), arrows (hjkl), backspace (f), enter (;)
-    caps    capslock held: ctrl (+ hjkl -> focus), tap -> esc
+    caps    capslock held: ctrl (+ hjkl -> focus), tap -> esc (not after a click/scroll)
     keys    alt+hjkl arrows, quit, ...
     text    hotstrings for characters the layout can't type
 """
@@ -27,7 +27,7 @@ def setup(p):
     _hyper(p.hyper)
     _space(p.space)
     _chords(p.chord)
-    _caps(p.caps)
+    _caps(p.caps, p.mouse_watch)
     _keys(p.keys)
     _text(p.text, p)
 
@@ -107,10 +107,32 @@ def _chords(m):
         m.map([",", keys], out)
 
 
-def _caps(m):
-    # held: ctrl for everything without a mapping; tapped: esc
-    m.map("%caps down", "{left_ctrl down}")
-    m.map("%caps up", "{left_ctrl up}")
+def _caps(m, mouse):
+    # held: ctrl for everything without a mapping; tapped: esc. A click or scroll while it's held
+    # counts as using it (ctrl+click, no esc): the mouse doesn't pass through this node, so `mouse`
+    # (the mouse watch node) reports to it, only while capslock is held.
+    idle = mouse.snapshot()
+
+    def used(*_):
+        m.interrupt()
+        return True
+
+    def on_button(key, state):
+        return used() if state == "down" else True
+
+    def on_axis(axis, value):
+        return used() if axis.startswith(("rel_wheel", "rel_hwheel")) else True  # incl. hi-res
+
+    def caps(key, state):
+        if state == "down":
+            mouse.map_fallback(on_button)
+            mouse.map_relative(on_axis)
+            return "{left_ctrl down}"
+        if state == "up":
+            mouse.snapshot(idle)
+            return "{left_ctrl up}"
+
+    m.map("%caps", caps)
     m.map_click("{esc}")
     for key in "hjkl":
         m.map(key, "{left_ctrl up}" + hyper(key) + "{left_ctrl down}")

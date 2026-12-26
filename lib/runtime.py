@@ -1,8 +1,8 @@
 """Builds the node graph shared by every host script and runs it.
 
 Keyboard: device units -> router -> chord -> hyper -> space -> caps -> keys -> app -> text -> kbd writer
-Mouse:    device units -> mouse -+-> buttons/motion -> mouse writer
-                                 +-> keys (incl. virtual keys) -> app
+Mouse:    device units -> mouse watch -> mouse -+-> buttons/motion -> mouse writer
+                                               +-> keys (incl. virtual keys) -> app
 Gamepads: only read while the focused app takes them (see lib.controllers); their keyboard
           keys join at `app` too.
 
@@ -13,6 +13,8 @@ Gamepads: only read while the focused app takes them (see lib.controllers); thei
 - `hyper`, `space`, `caps` are ModifierMappers triggered by those virtual keys.
 - `keys` holds global key mappings, `app` is empty and belongs to the focused app.
 - Every layer is snapshotted after the global mappings are set up; leaving an app restores them.
+- `mouse_watch` is a pass-through the global layers can hook for a while (not an app layer), e.g.
+  the caps layer watches clicks/scrolls while capslock is held.
 """
 
 import logging
@@ -71,7 +73,8 @@ class Pipeline:
             [self.router, self.chord, self.hyper, self.space, self.caps, self.keys, self.app, self.text, self.kbd_out]
         )
 
-        # mouse: one mapper for (app) mappings, then split buttons/motion from keys
+        # mouse: a watch point, one mapper for (app) mappings, then split buttons/motion from keys
+        self.mouse_watch = map2.Mapper(name="mouse watch")
         self.mouse = map2.Mapper(name="mouse")
         mouse_buttons = map2.Mapper(name="mouse buttons")
         mouse_buttons.map_fallback(_btn_or_axis)
@@ -79,7 +82,7 @@ class Pipeline:
         mouse_keys.map_fallback(_keys_and_vkeys)
         mouse_keys.map_relative(_drop)
         mouse_keys.map_absolute(_drop)
-        map2.link([self.mouse, mouse_buttons, self.mouse_out])
+        map2.link([self.mouse_watch, self.mouse, mouse_buttons, self.mouse_out])
         map2.link([self.mouse, mouse_keys, self.app])
         self._splitters = (mouse_buttons, mouse_keys)
 
@@ -92,7 +95,7 @@ class Pipeline:
 
     @property
     def mouse_in(self):
-        return self.mouse
+        return self.mouse_watch
 
     def layers(self):
         return {name: getattr(self, name) for name in self.LAYERS}

@@ -241,3 +241,34 @@ def test_hyper_chords_that_move_focus_are_paced_one_event_per_frame(quef, layer)
     t.run_timers()
     frames = [f.strip() for f in str(t.drain(rig.kbd, frames=True)).split("|") if f.strip()]
     assert frames == ["+left_alt", "+left_meta", "+left_shift", "+c", "-c", "-left_shift", "-left_meta", "-left_alt"]
+
+
+# capslock + mouse: ctrl+click/scroll, no esc ------------------------------------------------------
+CAPS_ESC = "+left_ctrl -left_ctrl +esc -esc"
+
+
+@pytest.mark.parametrize("mouse_event", ["btn_left", "rel:wheel:1"])
+def test_capslock_with_a_click_or_scroll_is_ctrl_without_esc(logitech, mouse_event):
+    rig, kbd, mouse = logitech
+    assert rig.run(kbd, ["+f13", 100]) == "+left_ctrl"  # quefrency f13 -> capslock
+    mouse.write(mouse_event)
+    t.settle()
+    assert rig.run(kbd, ["-f13"]) == "-left_ctrl"  # no esc
+    assert t.drain(rig.mouse) == ("+btn_left -btn_left" if mouse_event == "btn_left" else "rel:wheel:1")
+    assert rig.run(kbd, ["f13"]) == CAPS_ESC  # next tap alone is esc again
+
+
+def test_capslock_with_mouse_motion_still_taps_esc(logitech):
+    rig, kbd, mouse = logitech
+    assert rig.run(kbd, ["+f13", 50]) == "+left_ctrl"
+    mouse.write("rel:x:5 rel:y:-3")
+    t.settle()
+    assert rig.run(kbd, [50, "-f13"]) == "-left_ctrl +esc -esc"
+
+
+def test_mouse_watch_is_idle_while_capslock_is_up(logitech):
+    rig, kbd, mouse = logitech
+    rig.run(kbd, ["f13"])
+    mouse.write("btn_left rel:wheel:1")
+    t.settle()
+    assert rig.run(kbd, ["f13"]) == CAPS_ESC  # clicks before capslock don't cancel the tap

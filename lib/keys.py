@@ -74,11 +74,13 @@ def hold_tap(spec, repeat=True):
 
 
 def edge(fn):
-    """Wrap `fn()` so it only runs on key down (map2 calls callbacks for down/repeat/up)."""
+    """Wrap `fn()` so it only runs on key down (map2 calls callbacks for down/repeat/up).
+    Its return value is discarded: map2 rejects anything but None/str/True, and callers
+    routinely return things like the Task from `app.task(...)`."""
 
     def cb(key, state):
         if state == "down":
-            return fn()
+            fn()
 
     cb.__name__ = getattr(fn, "__name__", "edge")
     return cb

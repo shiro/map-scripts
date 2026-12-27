@@ -133,8 +133,8 @@ def fake_time(monkeypatch):
 
 def test_capslock_chord_types_capital_after_gate(quef, fake_time):
     rig, dev = quef
-    # the first call after start returns the plain letter (delta from "no previous call" is 0)
-    assert rig.run(dev, ["+capslock", 10, "+a", 10, "-a -capslock"]) == "+a -a"
+    # the first chord after start already is a capital
+    assert rig.run(dev, ["+capslock", 10, "+a", 10, "-a -capslock"]) == "+left_shift +a -a -left_shift"
     fake_time.advance(500)
     out = rig.run(dev, ["+capslock", 10, "+a", 10, "-a -capslock"])
     assert out == "+left_shift +a -a -left_shift"

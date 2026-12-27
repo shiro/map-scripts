@@ -66,13 +66,11 @@ def _space(m):
 
 def _chords(m):
     # capslock+letter -> capital, but two within 200 ms are typed plainly (fast typing rolls)
-    last_call = [None]
+    last_call = [float("-inf")]  # none yet: the first one is a capital
 
     def capital(letter):
         def fn():
             now = time.monotonic() * 1000
-            if last_call[0] is None:
-                last_call[0] = now
             delta, last_call[0] = now - last_call[0], now
             return letter.upper() if delta > 200 else letter
 

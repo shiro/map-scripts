@@ -108,6 +108,11 @@ def sleep(seconds):
         raise Cancelled()
 
 
+def seconds_to_millis(seconds):
+    """Convert seconds (e.g. from time.monotonic) to milliseconds."""
+    return seconds * 1000
+
+
 def spawn(fn, *args, **kwargs):
     """Start `fn` as a Task (shorthand)."""
     return Task(fn, *args, **kwargs)

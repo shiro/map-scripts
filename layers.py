@@ -135,7 +135,9 @@ def _caps(m, mouse):
     m.map("%caps", caps)
     m.map_click("{esc}")
     for key in "hjkl":
-        m.map(key, "{left_ctrl up}" + hyper(key) + "{left_ctrl down}")
+        # ctrl stays held: Hyprland binds focus to ctrl+alt+meta+shift+hjkl (without ctrl it's
+        # another bind, e.g. tab+k). Moves focus: paced (see lib.keys.paced)
+        m.map(key, paced(hyper(key)))
 
 
 def _keys(m):

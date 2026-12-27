@@ -100,10 +100,12 @@ def test_capslock_hold_plus_c_is_ctrl_c(quef):
     assert out == "+left_ctrl +c -c -left_ctrl"
 
 
-def test_capslock_h_hyper_chord_reaches_the_output(quef):
+@pytest.mark.parametrize("key", "hjkl")
+def test_capslock_hjkl_is_hyper_with_ctrl_held(quef, key):
+    # Hyprland's focus binds include ctrl
     rig, dev = quef
-    out = rig.run(dev, ["+capslock", 100, "+h", 60, "-h -capslock"])
-    assert out == "+left_ctrl -left_ctrl +left_alt +left_meta +left_shift +h -h -left_shift -left_meta -left_alt +left_ctrl -left_ctrl"
+    out = rig.run(dev, ["+capslock", 100, f"+{key}", 60, f"-{key} -capslock"])
+    assert out == f"+left_ctrl {hyper(key)} -left_ctrl"
 
 
 def test_tab_h_is_hyper_h(quef):

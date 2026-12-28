@@ -274,3 +274,19 @@ def test_mouse_watch_is_idle_while_capslock_is_up(logitech):
     mouse.write("btn_left rel:wheel:1")
     t.settle()
     assert rig.run(kbd, ["f13"]) == CAPS_ESC  # clicks before capslock don't cancel the tap
+
+
+@pytest.mark.parametrize("key,arrow", [("h", "left"), ("j", "down"), ("k", "up"), ("l", "right")])
+@pytest.mark.parametrize("mod,sent", [("capslock", "left_ctrl"), ("left_shift", "left_shift"), ("left_meta", "left_meta")])
+def test_alt_hjkl_keeps_other_modifiers(quef, key, arrow, mod, sent):
+    rig, dev = quef
+    out = str(rig.run(dev, ["+left_alt", 20, f"+{mod}", 100, key, f"-{mod} -left_alt"])).split()
+    before = out[: out.index(f"+{arrow}")]
+    assert before.count(f"+{sent}") > before.count(f"-{sent}")
+    assert before.count("+left_alt") == before.count("-left_alt")  # alt is up for the arrow
+    assert f"+{key}" not in out
+
+
+def test_space_g_is_delete(quef):
+    rig, dev = quef
+    assert rig.run(dev, ["+space", 100, "g", "-space"]) == "+delete -delete"

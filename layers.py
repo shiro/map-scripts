@@ -5,7 +5,7 @@ Layers, in pipeline order (lib/runtime.py):
             shift+tab, ctrl+tab, shift+space ... stay plain keys)
     chord   symbols/digits by chording, capslock+letter -> capital (not while a layer key is held)
     hyper   tab held: key -> alt+meta+shift+key (Hyprland binds); tap types tab
-    space   space held: workspaces (asdqwerzxc), arrows (hjkl), backspace (f), enter (;)
+    space   space held: workspaces (asdqwerzxc), arrows (hjkl), backspace (f), delete (g), enter (;)
     caps    capslock held: ctrl (+ hjkl -> focus), tap -> esc (not after a click/scroll)
     keys    alt+hjkl arrows, quit, ...
     text    hotstrings for characters the layout can't type
@@ -61,6 +61,7 @@ def _space(m):
     m.map_key("*k", "up")
     m.map_key("*l", "right")
     m.map_key("*f", "backspace")
+    m.map_key("*g", "delete")
     m.map_key("*;", "enter")
 
 
@@ -140,10 +141,10 @@ def _caps(m, mouse):
 
 def _keys(m):
     m.map("^+2", edge(lambda: map2.exit(0)))  # restart (systemd brings it back up)
-    # alt+hjkl arrows, alt+shift+hjkl selects; not `*`: hyper (alt+meta+shift+h) must pass
+    # alt+hjkl arrows, other modifiers stay on (shift selects, ctrl/capslock jumps words). The hyper
+    # chords the tab and caps layers send go straight to the output, so they don't end up here.
     for key, arrow in {"h": "left", "j": "down", "k": "up", "l": "right"}.items():
-        m.map_key("!" + key, arrow)
-        m.map_key("!+" + key, "+" + arrow)
+        m.map_key("*!" + key, arrow)
     m.map_key("%capslock", "capslock")  # devices with a dedicated capslock key send %capslock
 
 

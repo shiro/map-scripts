@@ -146,7 +146,7 @@ class App:
 
     # layers ------------------------------------------------------------------------------------
     def workspace_switch_mods(self, key):
-        """Hold the space layer (workspaces, hjkl arrows, backspace, enter) with `key` instead of
+        """Hold the space layer (workspaces, hjkl arrows, backspace, delete, enter) with `key` instead of
         space: `app.workspace_switch_mods("alt")`. Space becomes a plain key (no tap-on-release
         delay), tapping `key` types it; None turns the layer off."""
         self.layer_key("space", key)

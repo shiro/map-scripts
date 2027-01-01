@@ -6,6 +6,9 @@ from lib.keys import edge
 
 FILTER = "/dev/input/by-id/usb-ITE_Tech._Inc._ITE_Device_8910_-event-mouse"
 
+# for the output keyboard: libinput knows these as a built-in keyboard and disables the touchpad while typing
+IDS = {"bustype": 3, "vendor": 0x0B05, "product": 0x19B6}
+
 _touchpad_on = True
 
 

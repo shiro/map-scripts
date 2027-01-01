@@ -21,7 +21,7 @@ let
 
   map2 = py.buildPythonPackage {
     pname = "map2";
-    version = "3.0.0";
+    version = "3.0.1";
     pyproject = true;
     # committed state only (uncommitted changes in the checkout are ignored); re-read on each run,
     # so a new commit on the ref gets built automatically

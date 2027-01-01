@@ -48,10 +48,10 @@ class Pipeline:
 
     LAYERS = ("router", "chord", "hyper", "space", "caps", "keys", "app", "text", "mouse")
 
-    def __init__(self, layout="us"):
+    def __init__(self, layout="us", kbd_ids=None):
         map2.default(layout=layout)
 
-        self.kbd_out = map2.Writer(name="kbd out", capabilities={"keys": True})
+        self.kbd_out = map2.Writer(name="kbd out", capabilities={"keys": True}, **(kbd_ids or {}))
         self.mouse_out = map2.Writer(name="mouse out", capabilities={"rel": True, "buttons": True})
         try:
             self.text_out = map2.VirtualWriter()
@@ -127,10 +127,11 @@ def _setup_logging():
         logging.basicConfig(level=level, format="%(levelname)s %(name)s: %(message)s", stream=sys.stderr)
 
 
-def start(layout="us", on_start=(), apps=True):
+def start(layout="us", on_start=(), apps=True, kbd_ids=None):
     """Create the pipeline, global layers, device units and per-app switching. Returns a Runtime.
 
     apps: True discovers apps/, a list of `lib.apps.Spec` uses those, False disables app switching.
+    kbd_ids: ids of the output keyboard (map2.Writer's `bustype=`, `vendor=`, `product=`, ...).
     """
     _setup_logging()
     import layers
@@ -138,7 +139,7 @@ def start(layout="us", on_start=(), apps=True):
     from . import controllers
     from . import devices
 
-    p = Pipeline(layout=layout)
+    p = Pipeline(layout=layout, kbd_ids=kbd_ids)
     layers.setup(p)
     p.save_base()
 

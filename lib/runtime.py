@@ -1,6 +1,6 @@
 """Builds the node graph shared by every host script and runs it.
 
-Keyboard: device units -> router -> chord -> hyper -> space -> caps -> keys -> app -> text -> kbd writer
+Keyboard: device units -> router -> chord -> hyper -> space -> shift_space -> caps -> keys -> app -> text -> kbd writer
 Mouse:    device units -> mouse watch -> mouse -+-> buttons/motion -> mouse writer
                                                +-> keys (incl. virtual keys) -> app
 Gamepads: only read while the focused app takes them (see lib.controllers); their keyboard
@@ -10,7 +10,7 @@ Gamepads: only read while the focused app takes them (see lib.controllers); thei
   layers to other keys (app.workspace_switch_mods/hyper_mods, see lib.apps), so the layer nodes never need relinking.
 - `chord` comes before the layers: sequences the layers type don't go through it, and a held
   layer key (a non-chord key) keeps chords from firing while a layer is in use.
-- `hyper`, `space`, `caps` are ModifierMappers triggered by those virtual keys.
+- `hyper`, `space`, `shift_space`, `caps` are ModifierMappers triggered by those virtual keys.
 - `keys` holds global key mappings, `app` is empty and belongs to the focused app.
 - Every layer is snapshotted after the global mappings are set up; leaving an app restores them.
 - `mouse_watch` is a pass-through the global layers can hook for a while (not an app layer), e.g.
@@ -46,7 +46,7 @@ def _drop(*_):
 class Pipeline:
     """The shared nodes. Attributes are the layers apps get through `lib.apps.App`."""
 
-    LAYERS = ("router", "chord", "hyper", "space", "caps", "keys", "app", "text", "mouse")
+    LAYERS = ("router", "chord", "hyper", "space", "shift_space", "caps", "keys", "app", "text", "mouse")
 
     def __init__(self, layout="us", kbd_ids=None):
         map2.default(layout=layout)
@@ -65,12 +65,16 @@ class Pipeline:
         self.chord = map2.ChordMapper(name="chord")
         self.hyper = map2.ModifierMapper("%tab", name="hyper")
         self.space = map2.ModifierMapper("%space", name="space")
+        self.shift_space = map2.ModifierMapper("%shift_space", name="shift space")
         self.caps = map2.ModifierMapper("%caps", name="caps")
         self.keys = map2.Mapper(name="keys")
         self.app = map2.Mapper(name="app")
         self.text = map2.TextMapper(name="text")
         map2.link(
-            [self.router, self.chord, self.hyper, self.space, self.caps, self.keys, self.app, self.text, self.kbd_out]
+            [
+                self.router, self.chord, self.hyper, self.space, self.shift_space, self.caps, self.keys, self.app,
+                self.text, self.kbd_out,
+            ]
         )
 
         # mouse: a watch point, one mapper for (app) mappings, then split buttons/motion from keys

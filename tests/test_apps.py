@@ -549,3 +549,16 @@ def test_device_override_for_an_unknown_unit_fails_setup(logitech, caplog):
     rig.focus("dev")
     assert rig.apps.current is None
     assert "no device unit 'keyboards/nope'" in caplog.text
+
+
+def test_plain_space_keeps_shift_space_immediate_until_blur(quef):
+    rig, kbd = quef
+    rig.app("plainspace", lambda app: app.workspace_switch_mods(None))
+    kbd.write("+left_shift +space")
+    t.settle()  # no timers advanced: must already be out
+    assert t.drain(rig.kbd) == "+left_shift +space"
+    kbd.write("-space -left_shift")
+    t.settle()
+    assert t.drain(rig.kbd) == "-space -left_shift"
+    rig.blur()
+    assert rig.run(kbd, ["+left_shift +space", "semicolon", "-space -left_shift"]) == "+left_shift +enter -enter -left_shift"

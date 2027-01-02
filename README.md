@@ -64,7 +64,7 @@ tests/                                      tests with fake devices
 Every key press travels through a chain of map2 nodes, and each one takes care of a single thing:
 
 ```
-keyboards -> router -> chord -> hyper(%tab) -> space(%space) -> caps(%caps) -> keys -> app -> text -> keyboard
+keyboards -> router -> chord -> hyper(%tab) -> space(%space) -> shift_space(%shift_space) -> caps(%caps) -> keys -> app -> text -> keyboard
 mice      -> mouse -+-> buttons/motion -> mouse
                     +-> keys (%mouse1..9, ...) -> app
 gamepads  (only while an app takes them) -> per-controller nodes  -+-> buttons/axes -> virtual controller (each)
@@ -72,7 +72,9 @@ gamepads  (only while an app takes them) -> per-controller nodes  -+-> buttons/a
 ```
 
 - The router turns `tab`, `space`, `capslock` into the virtual layer keys `%tab`, `%space`,
-  `%caps`. Matching is exact, so shift+tab, ctrl+tab, shift+space are plain keys.
+  `%caps`. Matching is exact, so shift+tab, ctrl+tab, ctrl+space are plain keys.
+- shift+space becomes `%shift_space`: with `;` it's shift+enter, otherwise a space, typed on release
+  or right before the next key.
 - Arrow-like mappings use `*` sources and keep extra modifiers: space+shift+h = shift+left,
   alt+shift+h = shift+left.
 - Placeholder keys are virtual now: `%capslock` (a real capslock from keyboards whose capslock

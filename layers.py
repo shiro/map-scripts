@@ -2,10 +2,12 @@
 
 Layers, in pipeline order (lib/runtime.py):
     router  tab/space/capslock -> the virtual layer keys %tab/%space/%caps (exact matching, so
-            shift+tab, ctrl+tab, shift+space ... stay plain keys)
+            shift+tab, ctrl+tab, ctrl+space ... stay plain keys); shift+space -> %shift_space
     chord   symbols/digits by chording, capslock+letter -> capital (not while a layer key is held)
     hyper   tab held: key -> alt+meta+shift+key (Hyprland binds); tap types tab
     space   space held: workspaces (asdqwerzxc), arrows (hjkl), backspace (f), delete (g), enter (;)
+    shift_space  shift, then space held: enter (;), so shift+enter works in either press order;
+            anything else types the space first
     caps    capslock held: ctrl (+ hjkl -> focus), tap -> esc (not after a click/scroll)
     keys    alt+hjkl arrows, quit, ...
     text    hotstrings for characters the layout can't type
@@ -16,16 +18,18 @@ import time
 
 import map2
 
-from lib.keys import edge, hyper, paced, run, send_paced
+from lib.keys import edge, held, hyper, paced, run, send_paced
 
 # tab+space = hyper+space; other virtual keys (%caps, %mouse1, ...) pass through the hyper layer
-_LAYER_KEYS = {"%space": "space"}
+_LAYER_KEYS = {"%space": "space", "%shift_space": "space"}
+_MODIFIERS = [f"{side}_{mod}" for mod in ("ctrl", "alt", "meta", "shift") for side in ("left", "right")]
 
 
 def setup(p):
     _router(p.router)
     _hyper(p.hyper)
     _space(p.space)
+    _shift_space(p.shift_space)
     _chords(p.chord)
     _caps(p.caps, p.mouse_watch)
     _keys(p.keys)
@@ -35,6 +39,7 @@ def setup(p):
 def _router(m):
     m.map_key("tab", "%tab")
     m.map_key("space", "%space")
+    m.map_key("+space", "+%shift_space")  # `+`: shift stays held
     m.map_key("*capslock", "%caps")
 
 
@@ -63,6 +68,43 @@ def _space(m):
     m.map_key("*f", "backspace")
     m.map_key("*g", "delete")
     m.map_key("*;", "enter")
+
+
+def _shift_space(m):
+    # Shift pressed before space. Not the space layer: a fast "FOO BAR" overlaps space with the next
+    # letter, so every other key types the space (once) and then itself.
+    pending = [False]  # the space isn't typed yet
+    virtual = set()  # %keys pressed by the fallback, for it to release
+
+    def trigger(key, state):
+        if state == "down":
+            pending[0] = True
+
+    def typed(key, mods):  # held modifiers have to be spelled out, a sequence lifts them otherwise
+        return held([mod for mod in mods if mod in m.modifiers], key)
+
+    def space():
+        return typed("space", ["left_shift", "right_shift"])
+
+    def fallback(key, state):
+        if key in virtual:
+            if state == "up":
+                virtual.discard(key)
+            return "{%s %s}" % (key, state)
+        if state != "down" or not pending[0]:
+            return True
+        # returned, not sent: a sent space would get out after the key
+        pending[0] = False
+        if key.startswith("%"):  # %caps, ...: stays held
+            virtual.add(key)
+            return space() + "{%s down}" % key
+        # only tapped: its release can have another name (B down, b up)
+        return space() + typed(key, _MODIFIERS)
+
+    m.map("%shift_space", trigger)
+    m.map_click(lambda *_: space())
+    m.map_key("*;", "enter")
+    m.map_fallback(fallback)
 
 
 def _chords(m):

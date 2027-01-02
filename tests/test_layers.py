@@ -52,11 +52,50 @@ def test_space_tap_types_space(quef):
     assert rig.run(dev, ["space"]) == "+space -space"
 
 
-def test_shift_space_is_immediate(quef):
+@pytest.mark.parametrize("shift", ["left_shift", "right_shift"])
+def test_shift_space_tap_is_shift_space(quef, shift):
     rig, dev = quef
-    dev.write("+left_shift +space")
-    t.settle()  # no timers advanced: must already be out
-    assert t.drain(rig.kbd) == "+left_shift +space"
+    assert rig.run(dev, [f"+{shift}", "space", f"-{shift}"]) == f"+{shift} +space -space -{shift}"
+
+
+def test_shift_space_typed_before_overlapping_keys(quef):
+    rig, dev = quef
+    out = rig.run(dev, ["+left_shift +space", 10, "+f", 60, "-space", 10, "-f", "b", "-left_shift"])
+    assert out == "+left_shift +space -space +f -f +b -b -left_shift"
+
+
+def test_shift_space_types_one_space_per_press(quef):
+    rig, dev = quef
+    out = rig.run(dev, ["+left_shift", "+space", "b", "h", "-space", "+space", "b", "-space", "-left_shift"])
+    assert out == "+left_shift +space -space +b -b +h -h +space -space +b -b -left_shift"
+
+
+def test_shift_space_overlapping_key_released_after_shift_isnt_stuck(quef):
+    rig, dev = quef
+    out = rig.run(dev, ["+left_shift", "+space", "+b", "-space", "-left_shift", "-b", "b"])
+    assert out == "+left_shift +space -space +b -b -left_shift +b -b"
+
+
+@pytest.mark.parametrize("release", [["-capslock", "-space"], ["-space", "-capslock"]])
+def test_shift_space_overlapping_capslock_releases_ctrl(quef, release):
+    rig, dev = quef
+    out = str(rig.run(dev, ["+left_shift", "+space", "+capslock", 100, "c", *release, "-left_shift"])).split()
+    assert out.count("+left_ctrl") == out.count("-left_ctrl") > 0
+    assert out.index("-space") < out.index("+left_ctrl") < out.index("+c")
+
+
+def test_shift_space_overlapping_named_key_keeps_modifiers(quef):
+    rig, dev = quef
+    out = rig.run(dev, ["+left_shift", "+space", "+left_ctrl", "left", "-left_ctrl", "-space", "-left_shift"])
+    before = str(out).split("+left -left")[0].split()
+    for mod in ("left_shift", "left_ctrl"):
+        assert before.count(f"+{mod}") == before.count(f"-{mod}") + 1
+
+
+def test_tab_shift_space_is_hyper_space(quef):
+    rig, dev = quef
+    out = rig.run(dev, ["+tab", 100, "+left_shift", "space", "-left_shift -tab"])
+    assert out == "+left_shift +left_alt +left_meta +space -space -left_meta -left_alt -left_shift"
 
 
 @pytest.mark.parametrize("key,arrow", [("h", "left"), ("j", "down"), ("k", "up"), ("l", "right")])
@@ -79,6 +118,15 @@ def test_space_f_is_backspace(quef):
 def test_space_semicolon_is_enter(quef):
     rig, dev = quef
     assert rig.run(dev, ["+space", 100, "semicolon", "-space"]) == "+enter -enter"
+
+
+@pytest.mark.parametrize("first,second", [("left_shift", "space"), ("right_shift", "space"), ("space", "left_shift")])
+@pytest.mark.parametrize("delay", [5, 100])
+def test_space_shift_semicolon_is_shift_enter_in_any_order(quef, first, second, delay):
+    rig, dev = quef
+    shift = first if second == "space" else second
+    out = rig.run(dev, [f"+{first}", delay, f"+{second}", delay, "semicolon", "-space", f"-{shift}"])
+    assert out == f"+{shift} +enter -enter -{shift}"
 
 
 @pytest.mark.parametrize("key", ["a", "s", "d", "q", "w", "e", "r", "z", "x", "c"])

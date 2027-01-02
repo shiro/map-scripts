@@ -172,6 +172,8 @@ class App:
         """Keys the router passes through unchanged (no layer on them)."""
         for key in keys:
             self.router.map_key(key, key)
+            if key == "space":
+                self.router.map_key("+space", "+space")  # shift+space has its own layer key
 
     def press(self, key):
         """Hold a key or virtual modifier ("&gw2") on the app layer until release() or blur."""
